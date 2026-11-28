@@ -1,0 +1,74 @@
+# Profile Enhancement Merge Template for Clash Verge Rev
+# 全局扩展覆写配置 (Merge.yaml) —— 校园网/企业专网兼容与防 DNS 污染优化版
+
+dns:
+  enable: true
+  listen: ':1053'
+  ipv6: false
+  prefer-h3: false
+  use-hosts: true
+  use-system-hosts: true
+  enhanced-mode: 'fake-ip'
+  fake-ip-range: '198.18.0.1/16'
+  fake-ip-range6: 'fdfe:dcba:9876::1/64'
+  fake-ip-filter-mode: 'blacklist'
+  
+  # Fake-IP 过滤黑名单：强制使用真实 DNS 解析，避免内网服务、校园网认证、系统探测受 Fake-IP 影响
+  fake-ip-filter:
+    - '+.edu.cn'
+    - '+.gov.cn'
+    - '*.lan'
+    - '*.local'
+    - '*.localhost'
+    - '*.arpa'
+    - 'time.*.com'
+    - 'ntp.*.com'
+    - '+.market.xiaomi.com'
+    - 'localhost.ptlogin2.qq.com'
+    - '*.msftncsi.com'
+    - '+.msftncsi.com'
+    - 'www.msftconnecttest.com'
+    - '+.msftconnecttest.com'
+    - '+.stun.*.*'
+    - '+.stun.*.*.*'
+    - '+.stun.*.*.*.*'
+
+  # 基础国内 Nameserver
+  default-nameserver:
+    - '223.5.5.5'
+    - '119.29.29.29'
+    - '223.6.6.6'
+
+  # 主 DNS 解析池（采用系统解析 + 国内优质 DoH，兼顾解析速度与安全性）
+  nameserver:
+    - 'system'
+    - 'https://223.5.5.5/dns-query'
+    - 'https://223.6.6.6/dns-query'
+    - 'https://119.29.29.29/dns-query'
+    - 'https://doh.pub/dns-query'
+    - 'https://dns.alidns.com/dns-query'
+
+  # 代理节点本身域名的解析服务（防 DNS 污染 + 快速解析节点接入 IP）
+  proxy-server-nameserver:
+    - '223.5.5.5'
+    - '119.29.29.29'
+    - 'https://doh.pub/dns-query'
+    - 'https://dns.alidns.com/dns-query'
+    - 'tls://223.5.5.5'
+
+  # 指定域名的专有 DNS 策略（可选：若机场提供专用免流/专线 DOH，可在此配置）
+  # nameserver-policy:
+  #   '+.your-airport-relay.com':
+  #     - 'https://your-doh-endpoint/dns-query'
+
+  # 境外回退检测过滤器
+  fallback-filter:
+    geoip: true
+    geoip-code: 'CN'
+    ipcidr:
+      - '240.0.0.0/4'
+      - '0.0.0.0/32'
+    domain:
+      - '+.google.com'
+      - '+.facebook.com'
+      - '+.youtube.com'
