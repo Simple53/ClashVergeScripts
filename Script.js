@@ -30,10 +30,11 @@ function main(config, profileName) {
     // 3. ⚡ AI自动 允许自动优选的地区（物理延迟陷阱警告：切勿加入低延迟但出口被污染的 SG/HK！默认仅限纯正美区 US）
     aiAutoRegions: ["US"],
 
-    // 4. 延迟测速配置（统一使用轻量、稳定的 204 端点，防止握手超时导致节点假死）
+    // 4. 测速配置（方案 A：AI 组直接使用 Gemini 官方端点，自动剔除被封锁/报错的节点；常规组使用轻量 204）
     generalTestUrl: "http://www.gstatic.com/generate_204",
-    aiUnlockTestUrl: "http://www.gstatic.com/generate_204",
+    aiUnlockTestUrl: "https://gemini.google.com",
     testInterval: 300,
+    aiTestInterval: 600, // AI 测速间隔设为 10 分钟，防止高频触发 Google 防刷限流
 
     // 5. 失效/假节点/流量信息节点匹配关键词（统一移入「🗑️ 失效与信息」组）
     invalidNodeKeywords:
@@ -464,7 +465,7 @@ function main(config, profileName) {
       type: "url-test",
       proxies: finalAutoAINodes,
       url: USER_CONFIG.aiUnlockTestUrl,
-      interval: USER_CONFIG.testInterval,
+      interval: USER_CONFIG.aiTestInterval || 600,
       tolerance: 80,
     },
     {
