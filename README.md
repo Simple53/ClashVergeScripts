@@ -86,9 +86,14 @@
 ### 踩坑 3：Gemini API 报 `HTTP 400 User location is not supported for the API use`
 - **原因剖析 1（会话定位污染）**：Google 客户端（如 Antigravity / Gemini CLI）在发起调用前，往往会向基础服务同步鉴权。若 `googleapis.com` 或 `google.com` 走了非支持地区（如 HK/CN），上下文会话将被标记为不支持。
 - **原因剖析 2（物理延迟偏差导致选错节点）**：若在同一个自动测速组中混合了香港/新加坡（延迟 40~80ms）和美国/欧洲（延迟 160~220ms），`url-test` 策略组在健康情况下永远只会挑选延迟较低的亚洲节点。
+- **原因剖析 3（新加坡节点 IP 污染与机房风控）**：
+  - 很多机场的新加坡节点采用 Cloudflare CDN、Oracle Cloud、AWS 或 FDCservers 等公共云机房出口。
+  - 由于邻近大陆、翻墙流量极其密集，很多新加坡公网 IP 在 Google 的内部 GeoIP 数据库中早已被标注为“中国/香港关联 IP”或高风险机房代理；
+  - 即使官方文档标注新加坡可用，在调用 `generativelanguage.googleapis.com` 与 `cloudaicompanion.googleapis.com` 等严肃 API 时，依然会被直接 400 阻断！
 - **解决方案**：
   1. 将所有 Google 相关基础域名与 AI 专用接口域名强制导入 `🤖 AI组`；
-  2. 自动测速组 `⚡ AI自动` 严格限制只在合规国家列表（如 US/DE/JP/SG 等）中进行测速，彻底剔除 HK/MO/CN。
+  2. 自动测速组 `⚡ AI自动` 的 `aiAutoRegions` **严格限制只使用纯正美区 `["US"]`**，将新加坡（SG）彻底排除出自动测速池，避免“低延迟陷阱”让流量掉入污染节点；
+  3. 若需体验其他地区，可在 `🤖 AI组` 手动切换测试，保持自动组的高纯净度。
 
 ### 踩坑 4：客户端弹窗保存覆盖与脚本缺少 main 函数
 - **根本原因**：

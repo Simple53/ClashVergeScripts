@@ -23,11 +23,12 @@ function main(config, profileName) {
     replaceWithRealFlag: true,        // 是否使用识别到的真实落地地区 Emoji 替换原国旗
     annotateMismatchRegion: true,     // 当原命名地区与真实落地不一致时，是否追加 [真入口:XX] 标注
 
-    // 2. 🤖 AI组 允许手动选择的真实落地地区及优先级（严格排除 HK/MO/CN/RU 等不支持区域）
-    aiAllowedRegions: ["US", "GB", "DE", "FR", "CH", "JP", "SG", "TW", "KR", "CA", "AU"],
+    // 2. 🤖 AI组 允许手动选择的真实落地地区及优先级（排在前面的优先展示；严格排除 HK/MO/CN/RU 等不受支持区域）
+    // 【排坑警告】新加坡（SG）机房 IP 经常被 Google 判定为高风险机房或漂移至香港，导致 Gemini 报 400，故后置
+    aiAllowedRegions: ["US", "JP", "GB", "DE", "FR", "CH", "TW", "KR", "CA", "AU", "SG"],
 
-    // 3. ⚡ AI自动 允许自动优选的地区（可根据需要设为全支持地区或仅限美国 ["US"]）
-    aiAutoRegions: ["US", "GB", "DE", "FR", "CH", "JP", "SG", "TW", "KR", "CA", "AU"],
+    // 3. ⚡ AI自动 允许自动优选的地区（物理延迟陷阱警告：切勿加入低延迟但出口被污染的 SG/HK！默认仅限纯正美区 US）
+    aiAutoRegions: ["US"],
 
     // 4. 延迟测速配置（统一使用轻量、稳定的 204 端点，防止握手超时导致节点假死）
     generalTestUrl: "http://www.gstatic.com/generate_204",
