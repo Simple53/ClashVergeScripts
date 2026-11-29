@@ -26,8 +26,8 @@ function main(config, profileName) {
     // 2. 🤖 AI组 允许手动选择的真实落地地区及优先级（严格排除 SG/HK/MO/CN/RU 等不受支持区域）
     aiAllowedRegions: ["US", "JP", "GB", "DE", "FR", "CH", "TW", "KR", "CA", "AU"],
 
-    // 3. ⚡ AI自动 允许自动优选的地区（物理延迟陷阱警告：切勿加入低延迟但出口被污染的 SG/HK！默认仅限纯正美区 US）
-    aiAutoRegions: ["US"],
+    // 3. ⚡ AI自动 允许自动优选的地区（涵盖所有合规解锁地区；自动排除 SG/HK/MO 及 aiBlockedKeywords 命中节点）
+    aiAutoRegions: ["US", "JP", "GB", "DE", "FR", "CH", "TW", "KR", "CA", "AU"],
 
     // 4. 测速配置（统一使用轻量 204 端点，防止 HTTPS 测速触发 tls handshake eof 报错）
     generalTestUrl: "http://www.gstatic.com/generate_204",
