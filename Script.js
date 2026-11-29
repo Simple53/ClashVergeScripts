@@ -23,18 +23,18 @@ function main(config, profileName) {
     replaceWithRealFlag: true,        // 是否使用识别到的真实落地地区 Emoji 替换原国旗
     annotateMismatchRegion: true,     // 当原命名地区与真实落地不一致时，是否追加 [真入口:XX] 标注
 
-    // 2. 🤖 AI组 允许手动选择的真实落地地区及优先级（排在前面的优先展示；严格排除 HK/MO/CN/RU 等不受支持区域）
-    // 【排坑警告】新加坡（SG）机房 IP 经常被 Google 判定为高风险机房或漂移至香港，导致 Gemini 报 400，故后置
-    aiAllowedRegions: ["US", "JP", "GB", "DE", "FR", "CH", "TW", "KR", "CA", "AU", "SG"],
+    // 2. 🤖 AI组 允许手动选择的真实落地地区及优先级（严格排除 SG/HK/MO/CN/RU 等不受支持区域）
+    aiAllowedRegions: ["US", "JP", "GB", "DE", "FR", "CH", "TW", "KR", "CA", "AU"],
 
     // 3. ⚡ AI自动 允许自动优选的地区（物理延迟陷阱警告：切勿加入低延迟但出口被污染的 SG/HK！默认仅限纯正美区 US）
     aiAutoRegions: ["US"],
 
-    // 4. 测速配置（方案 A：AI 组直接使用 Gemini 官方端点，自动剔除被封锁/报错的节点；常规组使用轻量 204）
+    // 4. 测速配置（统一使用轻量 204 端点，防止 HTTPS 测速触发 tls handshake eof 报错）
     generalTestUrl: "http://www.gstatic.com/generate_204",
-    aiUnlockTestUrl: "https://gemini.google.com",
+    aiUnlockTestUrl: "http://www.gstatic.com/generate_204",
     testInterval: 300,
-    aiTestInterval: 600, // AI 测速间隔设为 10 分钟，防止高频触发 Google 防刷限流
+    // 任何实测解锁失败的节点（例如新加坡 SG、香港 HK 等），可将其关键词或节点名加入此处，统一踢出 AI 组并放入「🚫 非AI/受限组」
+    aiBlockedKeywords: /新加坡|SG|香港|HK|澳门|MO|下载使用|0\.01倍/i,
 
     // 5. 失效/假节点/流量信息节点匹配关键词（统一移入「🗑️ 失效与信息」组）
     invalidNodeKeywords:
@@ -298,6 +298,7 @@ function main(config, profileName) {
   // 4. 判定节点是否排除在 AI 组之外
   function isExcludedFromAI(p) {
     if (USER_CONFIG.excludeFromAIKeywords.test(p.name)) return true;
+    if (USER_CONFIG.aiBlockedKeywords && USER_CONFIG.aiBlockedKeywords.test(p.name)) return true;
     return false;
   }
 
@@ -339,10 +340,12 @@ function main(config, profileName) {
   // 三、节点处理与分类构建
   // ==========================================================================
   const usedNames = new Set();
+  const allowedSet = new Set(USER_CONFIG.aiAllowedRegions);
   const allProxies = [];
   const validNodes = [];
   const invalidNodes = [];
   const aiNodesRaw = [];
+  const aiBlockedNodes = [];
   const downloadNodes = [];
 
   for (let i = 0; i < config.proxies.length; i++) {
@@ -382,7 +385,9 @@ function main(config, profileName) {
       downloadNodes.push(finalName);
     }
 
-    if (!isExcludedFromAI(p)) {
+    if (isExcludedFromAI(p) || !allowedSet.has(realRegion)) {
+      aiBlockedNodes.push(finalName);
+    } else {
       const srv = String(p.server || "").toLowerCase();
       const isDirectDedicated = srv.indexOf("download") === -1;
       aiNodesRaw.push({ name: finalName, region: realRegion, dedicated: isDirectDedicated ? 0 : 1 });
@@ -395,7 +400,6 @@ function main(config, profileName) {
     validNodes.length > 0 ? validNodes : invalidNodes.length > 0 ? invalidNodes : ["DIRECT"];
 
   // 排序与筛选 AI 节点池
-  const allowedSet = new Set(USER_CONFIG.aiAllowedRegions);
   const priorityMap = {};
   for (let idx = 0; idx < USER_CONFIG.aiAllowedRegions.length; idx++) {
     priorityMap[USER_CONFIG.aiAllowedRegions[idx]] = idx + 1;
@@ -431,10 +435,11 @@ function main(config, profileName) {
   const finalAutoAINodes = autoOnlyAINodes.length > 0 ? autoOnlyAINodes : finalAINodes;
 
   const finalDownloadNodes = downloadNodes.length > 0 ? downloadNodes : safeValidNodes;
+  const finalAIBlockedNodes = aiBlockedNodes.length > 0 ? aiBlockedNodes : ["DIRECT"];
   const finalInvalidNodes = invalidNodes.length > 0 ? invalidNodes : ["DIRECT"];
 
   // ==========================================================================
-  // 四、构建 7 大核心策略组（杜绝双向循环依赖）
+  // 四、构建 8 大核心策略组（杜绝双向循环依赖）
   // ==========================================================================
   config["proxy-groups"] = [
     {
@@ -465,7 +470,7 @@ function main(config, profileName) {
       type: "url-test",
       proxies: finalAutoAINodes,
       url: USER_CONFIG.aiUnlockTestUrl,
-      interval: USER_CONFIG.aiTestInterval || 600,
+      interval: USER_CONFIG.testInterval,
       tolerance: 80,
     },
     {
@@ -475,6 +480,11 @@ function main(config, profileName) {
       url: USER_CONFIG.generalTestUrl,
       interval: USER_CONFIG.testInterval,
       tolerance: 50,
+    },
+    {
+      name: "🚫 非AI/受限组",
+      type: "select",
+      proxies: finalAIBlockedNodes,
     },
     {
       name: "🗑️ 失效与信息",
